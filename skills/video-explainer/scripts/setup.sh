@@ -16,7 +16,9 @@ missing=0
 if [ "$(uname)" = Darwin ]; then hint() { echo "brew install $1"; }; else hint() { echo "$2"; }; fi
 need() { command -v "$1" >/dev/null || { echo "missing: $1  (install: $(hint "$2" "$3"))"; missing=1; }; }
 need ffmpeg ffmpeg "sudo apt install ffmpeg"
-need python3 python "sudo apt install python3 python3-venv"
+if ! command -v python3 >/dev/null && ! command -v python >/dev/null; then
+  echo "missing: python3  (install: $(hint python "sudo apt install python3 python3-venv"))"; missing=1
+fi
 need node node "Node 22+ from https://nodejs.org"
 if command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
   echo "too old: node $(node -v), needs 22 or newer  (install: $(hint node "Node 22+ from https://nodejs.org"))"; missing=1

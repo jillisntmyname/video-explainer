@@ -1,5 +1,5 @@
 """Shared helpers: aspect presets, ffmpeg/ffprobe wrappers, style loading, and the script.md parser."""
-import glob, json, os, re, subprocess, sys, wave
+import glob, json, os, re, shutil, subprocess, sys, wave
 
 import numpy as np
 from sfx import parse_sound_line
@@ -15,16 +15,26 @@ def hf_cmd(*args):
     global _HF_BIN
     if _HF_BIN is None:
         _HF_BIN = ""
-        for pkg in glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/package.json")):
-            try:
-                if json.load(open(pkg, encoding="utf-8")).get("version") == HF_VERSION:
-                    cand = os.path.join(os.path.dirname(os.path.dirname(pkg)), ".bin", "hyperframes")
-                    if os.path.isfile(cand) and os.access(cand, os.X_OK):
-                        _HF_BIN = cand
-                        break
-            except Exception:
-                continue
-    return ([_HF_BIN, *args] if _HF_BIN else ["npx", "-y", HF, *args])
+        npx_roots = [os.path.expanduser("~/.npm/_npx")]
+        if os.name == "nt":
+            local_app = os.environ.get("LOCALAPPDATA")
+            if local_app:
+                npx_roots.append(os.path.join(local_app, "npm-cache", "_npx"))
+        bin_name = "hyperframes.cmd" if os.name == "nt" else "hyperframes"
+        for root in npx_roots:
+            for pkg in glob.glob(os.path.join(root, "*", "node_modules", "hyperframes", "package.json")):
+                try:
+                    if json.load(open(pkg, encoding="utf-8")).get("version") == HF_VERSION:
+                        cand = os.path.join(os.path.dirname(os.path.dirname(pkg)), ".bin", bin_name)
+                        if os.path.isfile(cand) and (os.name == "nt" or os.access(cand, os.X_OK)):
+                            _HF_BIN = cand
+                            break
+                except Exception:
+                    continue
+            if _HF_BIN:
+                break
+    npx_bin = shutil.which("npx") or "npx"
+    return ([_HF_BIN, *args] if _HF_BIN else [npx_bin, "-y", HF, *args])
 
 
 def hf_env(extra=None):
